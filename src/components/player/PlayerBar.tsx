@@ -1,9 +1,22 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Pause, Play, Volume2, VolumeX } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { setPlaying, setVolume, toggleMute, togglePlay } from "@/store/slices/playerSlice";
+
+function formatPlaybackError(error: unknown): string {
+  const message =
+    error instanceof Error
+      ? error.message
+      : typeof error === "string"
+        ? error
+        : "";
+
+  return message
+    ? `Audio playback failed: ${message}`
+    : "Unable to play this song. Check your connection and try again.";
+}
 
 export function PlayerBar() {
   const dispatch = useAppDispatch();
@@ -11,6 +24,10 @@ export function PlayerBar() {
     (state) => state.player
   );
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const [playbackError, setPlaybackError] = useState<{
+    songId: string;
+    message: string;
+  } | null>(null);
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -28,7 +45,11 @@ export function PlayerBar() {
     }
 
     if (isPlaying) {
-      audio.play().catch(() => {
+      audio.play().catch((error: unknown) => {
+        setPlaybackError({
+          songId: currentSong.id,
+          message: formatPlaybackError(error),
+        });
         dispatch(setPlaying(false));
       });
     } else {
@@ -38,7 +59,17 @@ export function PlayerBar() {
 
   return (
     <footer className="h-20 shrink-0 border-t border-white/10 bg-[var(--surface)] px-6 flex items-center justify-between gap-4">
-      <audio ref={audioRef} crossOrigin="anonymous" />
+      <audio
+        ref={audioRef}
+        onError={(event) => {
+          if (!currentSong) return;
+          setPlaybackError({
+            songId: currentSong.id,
+            message: formatPlaybackError(event.currentTarget.error?.message),
+          });
+          dispatch(setPlaying(false));
+        }}
+      />
 
       <div className="min-w-0 flex-1">
         {currentSong ? (
@@ -63,12 +94,22 @@ export function PlayerBar() {
             Select a song to start listening
           </p>
         )}
+        {playbackError &&
+          playbackError.songId === currentSong?.id &&
+          !isPlaying && (
+          <p role="alert" className="truncate text-xs text-red-400">
+            {playbackError.message}
+          </p>
+        )}
       </div>
 
       <div className="flex items-center gap-3">
         <button
           type="button"
-          onClick={() => dispatch(togglePlay())}
+          onClick={() => {
+            setPlaybackError(null);
+            dispatch(togglePlay());
+          }}
           disabled={!currentSong}
           aria-label={isPlaying ? "Pause" : "Play"}
           className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--accent)] text-white disabled:opacity-40"
