@@ -40,4 +40,36 @@ export const audioService = {
 
     audio.volume = volume;
   },
+  seek(time: number) {
+    const audio = getAudio();
+    if (!audio) return;
+
+    audio.currentTime = time;
+  },
+
+  onTimeUpdate(callback: (currentTime: number) => void) {
+    const audio = getAudio();
+    if (!audio) return () => {};
+
+    const handler = () => callback(audio.currentTime);
+    audio.addEventListener("timeupdate", handler);
+    return () => audio.removeEventListener("timeupdate", handler);
+  },
+
+  onLoadedMetadata(callback: (duration: number) => void) {
+    const audio = getAudio();
+    if (!audio) return () => {};
+
+    const handler = () => callback(audio.duration || 0);
+    audio.addEventListener("loadedmetadata", handler);
+    return () => audio.removeEventListener("loadedmetadata", handler);
+  },
+
+  onEnded(callback: () => void) {
+    const audio = getAudio();
+    if (!audio) return () => {};
+
+    audio.addEventListener("ended", callback);
+    return () => audio.removeEventListener("ended", callback);
+  },
 };
